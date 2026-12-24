@@ -199,8 +199,29 @@ sequenceDiagram
     </div>
   </section>
 
+  <section id="indexed-text">
+    <h2>4. What text does each search see?</h2>
+    <p>Both searches use the recipe <strong>name and description</strong>, but each one gets the
+      text in a different form. Gemini needs a short label that says "this is a question" or
+      "this is a document". Keyword search only needs the plain words.</p>
+    <div class="card">
+      <pre class="mermaid">
+flowchart TD
+    R["Recipe<br/>name: Pad Thai<br/>description: A popular Thai stir-fried noodle dish..."]
+    R --> D["For Gemini<br/>title: Pad Thai | text: A popular Thai..."]
+    R --> K["For TF-IDF<br/>Pad Thai A popular Thai..."]
+    D --> DV["semantic-vector"]
+    K --> KV["keyword-vector"]
+    DV --> Q[("Qdrant")]
+    KV --> Q
+      </pre>
+    </div>
+    <p>A user query gets its own label for Gemini:
+      <code>task: search result | query: warm soup for winter</code>.</p>
+  </section>
+
   <section>
-    <h2>4. Two ways to run it</h2>
+    <h2>5. Two ways to run it</h2>
     <table>
       <thead>
         <tr><th></th><th><code>TEST_MODE = True</code> (default)</th><th><code>TEST_MODE = False</code></th></tr>
@@ -218,22 +239,22 @@ sequenceDiagram
   </section>
 
   <section>
-    <h2>5. Scaling the dataset</h2>
+    <h2>6. Scaling the dataset</h2>
     <p>The notebook includes an opt-in cell that uses <a href="https://faker.readthedocs.io/">Faker</a>
       to generate a mock dataset of any size, so you can see how indexing time and search
       latency change as the collection grows — all the way up to 1,000,000 recipes.</p>
     <div class="pill-row">
-      <span class="pill">5 recipes → instant</span>
-      <span class="pill">20,000 recipes → ~45s indexing</span>
-      <span class="pill">1,000,000 recipes → ~35–40 min, Qdrant Cloud recommended</span>
+      <span class="pill">5,000 recipes → 1 second to index</span>
+      <span class="pill">100,000 recipes → 24 seconds</span>
+      <span class="pill">1,000,000 recipes → about 22 minutes, 7 GB of memory</span>
     </div>
-    <p>Qdrant's own in-memory mode prints a warning past ~20,000 points — for a genuine
-      1,000,000-recipe benchmark, point the notebook at a real Qdrant Cloud cluster or a local
-      Qdrant Docker container instead of <code>:memory:</code> mode.</p>
+    <p>We measured this in <code>TEST_MODE</code> on a 4-core machine with 16 GB of memory.
+      Qdrant's in-memory mode shows a warning above 20,000 recipes and gets slower as you add
+      more. For real projects of this size, use a Qdrant server.</p>
   </section>
 
   <section>
-    <h2>6. Tech stack</h2>
+    <h2>7. Tech stack</h2>
     <table>
       <tbody>
         <tr><td><strong>CrewAI</strong></td><td>Orchestrates the AI agent that decides when to search and writes the final answer.</td></tr>
@@ -247,15 +268,12 @@ sequenceDiagram
   </section>
 
   <section>
-    <h2>7. Kept up to date</h2>
+    <h2>8. Kept up to date</h2>
     <div class="callout">
-      <strong>Last dependency check: 2026-08-27.</strong> The embedding model was switched
-      from <code>gemini-embedding-001</code> to <code>gemini-embedding-2</code> because Google
-      has the older model scheduled for shutdown between July and October 2026. Both models
-      output 3072-dimension vectors by default, so no other part of this architecture
-      changed. See the README's
-      <a href="../README.md#recent-dependency--methodology-updates-checked-2026-08-27">"Recent
-      dependency &amp; methodology updates"</a> section for the full list of what was checked.
+      <strong>Last check: 2026-12-24.</strong> Keyword search now also covers recipe names,
+      Gemini gets its text in the format it expects, and packages were updated. See
+      <a href="https://github.com/exponen-agi/hybrid-search-rag#recent-dependency--methodology-updates-checked-2026-12-24">the
+      update notes in the README</a> for the full list.
     </div>
   </section>
 

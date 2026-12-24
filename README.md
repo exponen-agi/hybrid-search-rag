@@ -81,7 +81,7 @@ If diagrams don't render for you, here is the same flow in plain text:
 - **[CrewAI](https://docs.crewai.com/):** Runs an AI "agent" that decides when to search and how to phrase the final answer.
 - **[Qdrant](https://qdrant.tech/):** A vector database. Stores both the semantic (dense) and keyword (sparse) vectors for each recipe, and does the hybrid RRF search.
 - **[Neon](https://neon.tech/):** A free, serverless PostgreSQL database, used to store the recipe text/metadata itself (name, description, cuisine, season).
-- **[langchain-google-genai](https://pypi.org/project/langchain-google-genai/):** Talks to Google's Gemini API to turn recipe text into semantic embeddings (using the `gemini-embedding-2` model — see note below).
+- **[langchain-google-genai](https://pypi.org/project/langchain-google-genai/):** Talks to Google's Gemini API to turn recipe text into semantic embeddings (using the `gemini-embedding-2` model).
 - **[scikit-learn](https://scikit-learn.org/):** Provides `TfidfVectorizer`, the classic algorithm used for keyword-based search.
 - **[Faker](https://faker.readthedocs.io/):** Generates realistic-looking mock recipes, so you can test the pipeline with anywhere from 5 to 1,000,000 recipes without needing a real dataset.
 
@@ -145,12 +145,22 @@ Then run all cells. The notebook will:
 
 ## Testing at scale (up to 1,000,000 recipes)
 
-The notebook includes an optional cell that uses [Faker](https://faker.readthedocs.io/) to
-generate a mock dataset of any size — including a full 1,000,000-recipe test — so you can see
-how hybrid search behaves as the dataset grows, without needing a real large dataset or
-spending money on embedding API calls. It's off by default; see the notebook's
-"Optional: scale test" section for how to turn it on and what to expect (roughly 35–40
-minutes and a few GB of RAM for the full 1,000,000-recipe run).
+The notebook has an optional cell that uses [Faker](https://faker.readthedocs.io/) to make a mock
+dataset of any size, up to 1,000,000 recipes and more. It is free and works offline. It is off by
+default. To use it, keep `TEST_MODE = True`, set `RUN_SCALE_TEST = True`, and choose a
+`SCALE_TEST_SIZE`.
+
+We measured these times on a 4-core machine with 16 GB of memory:
+
+| Recipes | Time to index | One search | Peak memory |
+|---|---|---|---|
+| 5,000 | 1 second | 0.01 seconds | 0.4 GB |
+| 20,000 | 3 seconds | 0.05 seconds | 0.5 GB |
+| 100,000 | 24 seconds | 0.2 seconds | 1 GB |
+| 1,000,000 | about 22 minutes | 2.7 seconds | 7 GB |
+
+Qdrant's in-memory mode gets slower as the collection grows. For real projects of this size, use a
+Qdrant server.
 
 We didn't bundle a real public dataset (like [RecipeNLG](https://recipenlg.cs.put.poznan.pl/)
 or the [Food.com Recipes and Interactions](https://www.kaggle.com/datasets/shuyangli94/food-com-recipes-and-user-interactions)
@@ -166,10 +176,46 @@ mock data.
 4. **Hybrid search** — `hybrid_search()` is the core function: it embeds the query two ways, then asks Qdrant to fuse the results with RRF.
 5. **CrewAI agent** — `build_recipe_crew()` wires up a single agent whose only tool is `hybrid_search()`, so it always answers based on real search results.
 
-## Recent dependency & methodology updates (checked 2026-09-17)
+## Recent dependency & methodology updates (checked 2026-12-24)
 
-This project is checked periodically against upstream release notes so it keeps working and
-keeps teaching current best practice, not outdated patterns. Latest pass:
+We check this project often, so that it keeps working and keeps teaching current practice.
+
+**What changed in the code**
+
+- **Recipe names are now searchable by keyword.** Before, only the description was used. A search
+  for "Pad" could not find *Pad Thai* by keyword. The self-test now checks this.
+- **Gemini now gets the text in the format it expects.** `gemini-embedding-2` does not support the old
+  "task type" setting. [Google's docs](https://aistudio.google.com/docs/embeddings) say to put a
+  short label in front of the text instead. The notebook now does this for queries and recipes.
+- **Recipes are embedded in batches**, not one by one. This means far fewer API calls.
+- **Each search now passes on 20 matches (was 5)** before the two lists are merged. A good match
+  that is number 6 in one list is no longer lost.
+- **The agent now uses `gemini-3.8-flash`.** Google
+  [no longer serves `gemini-3.5-flash`](https://aistudio.google.com/docs/deprecations) and sends
+  those requests to 3.6. We also removed the `temperature` setting, which Google has deprecated.
+- **Test mode uses shorter fake vectors** (256 numbers, not 3072). They have no meaning anyway, and
+  the 1,000,000-recipe test needs much less memory.
+
+**What changed in the packages**
+
+| Package | Old | New | Why |
+|---|---|---|---|
+| `crewai`, `crewai-tools` | 1.15.22 | 1.15.41 | Bug and security fixes. **Not the newest, on purpose** (see below) |
+| `qdrant-client` | 1.19.1 | 1.21.0 | Newest version, includes security fixes |
+| `faker` | 40.39.0 | 40.83.0 | Newest version |
+| `langchain-google-genai` | 4.4.0 | 4.4.0 | Kept. Newer versions can install `google-genai` 3.x, which CrewAI would then use too. We have not tested that |
+| `scikit-learn` | 1.9.1 | 1.9.1 | Kept. Version 1.10 needs Python 3.12 or newer |
+| `psycopg2-binary` | 2.9.13 | 2.9.13 | Already the newest |
+
+> **Please do not upgrade CrewAI past 1.15.41 yet.** From 1.15.42 on, CrewAI only accepts
+> `qdrant-client` 1.14.x. `pip install` then fails, because this project uses 1.21.0.
+> The downside: later CrewAI versions have more security fixes that we do not get yet.
+
+**Correction:** older notes below say `gemini-embedding-001` shuts down in 2026. Google now lists
+**May 14, 2028**. Vectors from `001` and `2` cannot be mixed, so re-index if you switch.
+
+<details>
+<summary>Previous pass (2026-09-17)</summary>
 
 - **Bumped `crewai` and `crewai-tools` (1.15.21 → 1.15.22), `qdrant-client`
   (1.19.0 → 1.19.1), `scikit-learn` (1.9.0 → 1.9.1), and `faker` (40.38.0 → 40.39.0)** to
@@ -202,6 +248,8 @@ keeps teaching current best practice, not outdated patterns. Latest pass:
   `gemini-3.5-flash` — it stays a fully supported, stable choice for this teaching example.
   If you fork this notebook and want the latest quality/speed trade-offs, trying
   `gemini/gemini-3.8-flash` is a one-line change in the config cell.
+
+</details>
 
 <details>
 <summary>Previous pass (2026-09-10)</summary>
@@ -262,7 +310,7 @@ keeps teaching current best practice, not outdated patterns. Latest pass:
   `gemini-embedding-2` is the generally-available successor — same default 3072-dimension
   output, so nothing else in the pipeline (Qdrant collection config, `EMBEDDING_DIM`) needed
   to change. If you're on an account that still has `gemini-embedding-001` access and prefer
-  it, it's a one-line swap back in the notebook's config cell.
+  it, change it in the notebook's config cell and index all recipes again.
 - **Bumped `langchain-google-genai` (4.3.4 → 4.3.6) and `faker` (40.36.0 → 40.37.0)** to their
   latest published patch releases. `crewai`, `crewai-tools`, `qdrant-client`, `scikit-learn`,
   and `psycopg2-binary` were already pinned to their current latest versions.
