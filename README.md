@@ -72,6 +72,7 @@ If diagrams don't render for you, here is the same flow in plain text:
 |---|---|
 | [`RAG_+_Hybrid_Search_with_Crew_AI,_NeonDb,_Qdrant_and_Gemini_a_real_world_scenario.ipynb`](<RAG_+_Hybrid_Search_with_Crew_AI,_NeonDb,_Qdrant_and_Gemini_a_real_world_scenario.ipynb>) | The full, runnable example notebook |
 | [`requirements.txt`](requirements.txt) | Exact, pinned package versions the notebook was tested with |
+| [`requirements-qdrant.txt`](requirements-qdrant.txt) | The newest Qdrant client, installed as a second step |
 | [`docs/index.html`](docs/index.html) | A visual, diagram-heavy explanation of the architecture |
 | [`.github/workflows/test-notebook.yml`](.github/workflows/test-notebook.yml) | CI that runs the notebook end-to-end in `TEST_MODE` on every push/PR, so a broken change is caught automatically |
 | [`LICENSE`](LICENSE) | MIT License |
@@ -129,7 +130,12 @@ Colab's "Secrets" panel.)
 ### 3. Install dependencies
 ```bash
 pip install -r requirements.txt
+pip install -r requirements-qdrant.txt
 ```
+
+You need Python 3.12 or 3.13. Run the two commands in this order. The second one prints a
+"dependency conflicts" message about CrewAI and `qdrant-client`. This is expected
+([why?](#why-are-there-two-install-steps)).
 
 ### 4. Run the notebook
 Open the config cell and change:
@@ -176,7 +182,7 @@ mock data.
 4. **Hybrid search** — `hybrid_search()` is the core function: it embeds the query two ways, then asks Qdrant to fuse the results with RRF.
 5. **CrewAI agent** — `build_recipe_crew()` wires up a single agent whose only tool is `hybrid_search()`, so it always answers based on real search results.
 
-## Recent dependency & methodology updates (checked 2026-12-24)
+## Recent dependency & methodology updates (checked 2026-12-28)
 
 We check this project often, so that it keeps working and keeps teaching current practice.
 
@@ -198,18 +204,36 @@ We check this project often, so that it keeps working and keeps teaching current
 
 **What changed in the packages**
 
-| Package | Old | New | Why |
-|---|---|---|---|
-| `crewai`, `crewai-tools` | 1.15.22 | 1.15.41 | Bug and security fixes. **Not the newest, on purpose** (see below) |
-| `qdrant-client` | 1.19.1 | 1.21.0 | Newest version, includes security fixes |
-| `faker` | 40.39.0 | 40.83.0 | Newest version |
-| `langchain-google-genai` | 4.4.0 | 4.4.0 | Kept. Newer versions can install `google-genai` 3.x, which CrewAI would then use too. We have not tested that |
-| `scikit-learn` | 1.9.1 | 1.9.1 | Kept. Version 1.10 needs Python 3.12 or newer |
-| `psycopg2-binary` | 2.9.13 | 2.9.13 | Already the newest |
+Every package now uses its newest version:
 
-> **Please do not upgrade CrewAI past 1.15.41 yet.** From 1.15.42 on, CrewAI only accepts
-> `qdrant-client` 1.14.x. `pip install` then fails, because this project uses 1.21.0.
-> The downside: later CrewAI versions have more security fixes that we do not get yet.
+| Package | Old | New |
+|---|---|---|
+| `crewai`, `crewai-tools` | 1.15.22 | 1.15.56 |
+| `qdrant-client` | 1.19.1 | 1.21.0 |
+| `langchain-google-genai` | 4.4.0 | 4.6.1 |
+| `scikit-learn` | 1.9.1 | 1.10.0 |
+| `numpy` | 1.26 or newer | 2.5.5 |
+| `faker` | 40.39.0 | 40.83.0 |
+| `psycopg2-binary` | 2.9.13 | 2.9.13 (already the newest) |
+
+**Python 3.11 no longer works.** `scikit-learn` 1.10 needs Python 3.12 or newer.
+
+#### Why are there two install steps?
+
+CrewAI 1.15.56 asks for `qdrant-client` 1.14.x, which is an old version. If you ask pip for both
+newest versions in one command, it stops with an error. So we install CrewAI first, and then
+replace the Qdrant client with the newest one.
+
+```mermaid
+flowchart LR
+    A["Step 1<br/>requirements.txt"] --> B["CrewAI 1.15.56<br/>+ old qdrant-client 1.14"]
+    B --> C["Step 2<br/>requirements-qdrant.txt"]
+    C --> D["CrewAI 1.15.56<br/>+ new qdrant-client 1.21"]
+```
+
+This is safe for this notebook, because only CrewAI's own built-in RAG feature uses that package,
+and we do not use that feature. If you add CrewAI's built-in RAG or its Qdrant search tool to your
+own project, test it first: CrewAI does not officially support this pair.
 
 **Correction:** older notes below say `gemini-embedding-001` shuts down in 2026. Google now lists
 **May 14, 2028**. Vectors from `001` and `2` cannot be mixed, so re-index if you switch.

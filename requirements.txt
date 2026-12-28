@@ -1,17 +1,14 @@
-# Pinned dependencies for the Hybrid Search RAG notebook.
-# Install with: pip install -r requirements.txt
+# Pinned dependencies for the Hybrid Search RAG notebook. Needs Python 3.12 or 3.13.
 #
-# Checked against upstream release feeds on 2026-12-24; see README.md
-# "Recent dependency & methodology updates" for what changed and why.
-# Requires Python >= 3.11 (scikit-learn 1.9.x's minimum).
-# Keep crewai at 1.15.41: from 1.15.42 on it only accepts qdrant-client 1.14.x,
-# so pip cannot install it together with the qdrant-client version below.
-crewai==1.15.41
-crewai-tools==1.15.41
-qdrant-client==1.21.0
-# Keep 4.4.0: newer versions can pull in google-genai 3.x, which is not tested here.
-langchain-google-genai==4.4.0
+# Install in two steps, in this order:
+#   pip install -r requirements.txt
+#   pip install -r requirements-qdrant.txt
+#
+# Checked against PyPI on 2026-12-28; see README.md for what changed and why.
+crewai==1.15.56
+crewai-tools==1.15.56
+langchain-google-genai==4.6.1
 psycopg2-binary==2.9.13
-scikit-learn==1.9.1
-numpy>=1.26
+scikit-learn==1.10.0
+numpy==2.5.5
 faker==40.83.0
