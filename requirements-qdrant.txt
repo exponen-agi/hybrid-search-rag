@@ -1,0 +1,7 @@
+# Step 2: install this AFTER requirements.txt.
+#
+# CrewAI 1.15.56 asks for the older qdrant-client 1.14.x, so pip cannot install both
+# newest versions in one step. pip prints a "dependency conflicts" message here.
+# That is expected: only CrewAI's own RAG feature uses that package, and we do not use it.
+# When CrewAI accepts newer versions, move this line into requirements.txt.
+qdrant-client==1.21.0

@@ -15,8 +15,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 3.11 is the minimum required by scikit-learn 1.9.x (see requirements.txt).
-        python-version: ["3.11", "3.12", "3.13"]
+        # 3.12 is the minimum required by scikit-learn 1.10 (see requirements.txt).
+        python-version: ["3.12", "3.13"]
     steps:
       - uses: actions/checkout@v4
 
@@ -28,6 +28,7 @@ jobs:
       - name: Install dependencies
         run: |
           pip install -r requirements.txt
+          pip install -r requirements-qdrant.txt
           pip install jupyter nbconvert ipykernel
           python -m ipykernel install --user --name python3 --display-name "Python 3"
 
