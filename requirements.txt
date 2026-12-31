@@ -4,11 +4,11 @@
 #   pip install -r requirements.txt
 #   pip install -r requirements-qdrant.txt
 #
-# Checked against PyPI on 2026-12-28; see README.md for what changed and why.
+# Checked against PyPI on 2026-12-31; see README.md for what changed and why.
 crewai==1.15.56
 crewai-tools==1.15.56
 langchain-google-genai==4.6.1
 psycopg2-binary==2.9.13
 scikit-learn==1.10.0
-numpy==2.5.5
+numpy==2.6.0
 faker==40.83.0
