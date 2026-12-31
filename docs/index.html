@@ -239,7 +239,7 @@ flowchart TD
   </section>
 
   <section>
-    <h2>6. Scaling the dataset</h2>
+    <h2 id="scale">6. Scaling the dataset</h2>
     <p>The notebook includes an opt-in cell that uses <a href="https://faker.readthedocs.io/">Faker</a>
       to generate a mock dataset of any size, so you can see how indexing time and search
       latency change as the collection grows — all the way up to 1,000,000 recipes.</p>
@@ -251,6 +251,24 @@ flowchart TD
     <p>We measured this in <code>TEST_MODE</code> on a 4-core machine with 16 GB of memory.
       Qdrant's in-memory mode shows a warning above 20,000 recipes and gets slower as you add
       more. For real projects of this size, use a Qdrant server.</p>
+    <h3 id="real-recipes">Mock recipes or real recipes?</h3>
+    <p>The same cell can also download up to 173,278 real recipes from the public
+      <a href="https://github.com/fictivekin/openrecipes">Open Recipes</a> dataset (CC BY 3.0).
+      Both choices use the same indexing and search code.</p>
+    <div class="card">
+      <pre class="mermaid">
+flowchart TD
+    S{"SCALE_DATA_SOURCE"}
+    S -->|mock| M["Faker<br/>any size, offline<br/>good for: speed tests"]
+    S -->|open-recipes| O["Open Recipes<br/>up to 173,278, needs internet<br/>good for: real search results"]
+    M --> I["setup_database_and_qdrant()"]
+    O --> I
+    I --> H["hybrid_search()<br/>meaning + keywords"]
+    I --> K["keyword_search()<br/>keywords only"]
+      </pre>
+    </div>
+    <p>In <code>TEST_MODE</code> the "meaning" vectors are fake, so look at the keyword-only list
+      to see useful results. Indexing all 173,278 real recipes took 66 seconds and 2 GB of memory.</p>
   </section>
 
   <section>
@@ -263,6 +281,7 @@ flowchart TD
         <tr><td><strong>langchain-google-genai</strong></td><td>Client for Gemini's <code>gemini-embedding-2</code> embedding model.</td></tr>
         <tr><td><strong>scikit-learn</strong></td><td><code>TfidfVectorizer</code> for the keyword/sparse side of the search.</td></tr>
         <tr><td><strong>Faker</strong></td><td>Generates mock recipes for scale testing (up to 1,000,000).</td></tr>
+        <tr><td><strong>Open Recipes</strong></td><td>Optional public dataset with 173,278 real recipes.</td></tr>
       </tbody>
     </table>
   </section>
@@ -270,9 +289,10 @@ flowchart TD
   <section>
     <h2>8. Kept up to date</h2>
     <div class="callout">
-      <strong>Last check: 2026-12-28.</strong> Keyword search now also covers recipe names,
-      Gemini gets its text in the format it expects, and all packages use their newest versions. See
-      <a href="https://github.com/exponen-agi/hybrid-search-rag#recent-dependency--methodology-updates-checked-2026-12-28">the
+      <strong>Last check: 2026-12-31.</strong> You can now test with
+      <a href="#real-recipes">real recipes</a>, and <code>numpy</code> moved to 2.6.0. The other
+      packages and both Gemini models are still current. See
+      <a href="https://github.com/exponen-agi/hybrid-search-rag#recent-dependency--methodology-updates-checked-2026-12-31">the
       update notes in the README</a> for the full list.
     </div>
   </section>

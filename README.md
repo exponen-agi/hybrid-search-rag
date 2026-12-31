@@ -84,7 +84,7 @@ If diagrams don't render for you, here is the same flow in plain text:
 - **[Neon](https://neon.tech/):** A free, serverless PostgreSQL database, used to store the recipe text/metadata itself (name, description, cuisine, season).
 - **[langchain-google-genai](https://pypi.org/project/langchain-google-genai/):** Talks to Google's Gemini API to turn recipe text into semantic embeddings (using the `gemini-embedding-2` model).
 - **[scikit-learn](https://scikit-learn.org/):** Provides `TfidfVectorizer`, the classic algorithm used for keyword-based search.
-- **[Faker](https://faker.readthedocs.io/):** Generates realistic-looking mock recipes, so you can test the pipeline with anywhere from 5 to 1,000,000 recipes without needing a real dataset.
+- **[Faker](https://faker.readthedocs.io/):** Makes mock recipes, so you can test with up to 1,000,000 recipes, offline and for free.
 
 ## Quick start — no accounts, no API keys needed
 
@@ -156,7 +156,7 @@ dataset of any size, up to 1,000,000 recipes and more. It is free and works offl
 default. To use it, keep `TEST_MODE = True`, set `RUN_SCALE_TEST = True`, and choose a
 `SCALE_TEST_SIZE`.
 
-We measured these times on a 4-core machine with 16 GB of memory:
+We measured these times with mock recipes on a 4-core machine with 16 GB of memory:
 
 | Recipes | Time to index | One search | Peak memory |
 |---|---|---|---|
@@ -168,11 +168,50 @@ We measured these times on a 4-core machine with 16 GB of memory:
 Qdrant's in-memory mode gets slower as the collection grows. For real projects of this size, use a
 Qdrant server.
 
-We didn't bundle a real public dataset (like [RecipeNLG](https://recipenlg.cs.put.poznan.pl/)
-or the [Food.com Recipes and Interactions](https://www.kaggle.com/datasets/shuyangli94/food-com-recipes-and-user-interactions)
-dataset on Kaggle) because they're several gigabytes and carry their own license terms — but
-they're worth trying manually if you want to test with real-world recipe text instead of
-mock data.
+### Try it with real recipes
+
+You can also test with **173,278 real recipes** from the public
+[Open Recipes](https://github.com/fictivekin/openrecipes) dataset. No account is needed. The
+notebook downloads the data for you (31 MB for all of it, less if you ask for fewer recipes).
+
+```python
+RUN_SCALE_TEST = True
+SCALE_TEST_SIZE = 5_000                # up to 173_278
+SCALE_DATA_SOURCE = "open-recipes"     # "mock" is the default
+SCALE_QUERY = "slow cooked chicken with lentils"
+```
+
+```mermaid
+flowchart LR
+    S{"SCALE_DATA_SOURCE"}
+    S -->|mock| M["Faker<br/>any size, offline<br/>good for: speed tests"]
+    S -->|open-recipes| O["Open Recipes<br/>up to 173,278, needs internet<br/>good for: real search results"]
+    M --> I["Same indexing<br/>and search code"]
+    O --> I
+```
+
+Results with real recipes on the same kind of machine (download time depends on your internet):
+
+| Recipes | Time to download | Time to index | One search | Peak memory |
+|---|---|---|---|---|
+| 5,000 | 1 second | 1 second | 0.02 seconds | 0.4 GB |
+| 173,278 (all) | 4 seconds | 66 seconds | 0.5 seconds | 2 GB |
+
+With this query and 5,000 recipes, the best keyword match is *Crispy chicken thighs and savoury
+lentils*. In `TEST_MODE`, look at the **keyword-only** list that the cell prints. The "meaning"
+vectors are fake there, so half of the hybrid list is random.
+
+**License of the data:** the database is © 2013 Fictive Kin LLC, shared under
+[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). We download it from a
+[copy on Hugging Face](https://huggingface.co/datasets/napsternxg/openrecipes-20170107-061401-recipeitems)
+and do not store it in this repo. The recipe text was collected from public recipe websites, so
+check the rights yourself before you use it in a product.
+
+🖼️ See this as a picture in the [visual guide](docs/index.html#real-recipes).
+
+**Why not a bigger dataset?** We found no public dataset with 1,000,000 real recipes and a clear,
+open license. [RecipeNLG](https://huggingface.co/datasets/mbien/recipe_nlg) has more than 2 million, but
+only for non-commercial use. So the 1,000,000 test uses mock data.
 
 ## How the code is organized
 
@@ -182,9 +221,42 @@ mock data.
 4. **Hybrid search** — `hybrid_search()` is the core function: it embeds the query two ways, then asks Qdrant to fuse the results with RRF.
 5. **CrewAI agent** — `build_recipe_crew()` wires up a single agent whose only tool is `hybrid_search()`, so it always answers based on real search results.
 
-## Recent dependency & methodology updates (checked 2026-12-28)
+## Recent dependency & methodology updates (checked 2026-12-31)
 
 We check this project often, so that it keeps working and keeps teaching current practice.
+
+- **New: test with real recipes.** See [Try it with real recipes](#try-it-with-real-recipes).
+- **New: `keyword_search()`**, a small function that runs only the keyword half of the search. Use it
+  to compare keyword results with hybrid results.
+- **`numpy` 2.5.5 → 2.6.0.** All other packages are already the newest version.
+- **No change needed for the Gemini models.** Google lists
+  [no shutdown date](https://aistudio.google.com/docs/deprecations) for `gemini-embedding-2` or
+  `gemini-3.8-flash`.
+- **Good to know:** Qdrant now recommends
+  [BM25 on a text index](https://qdrant.tech/documentation/search/text-search/sparse-vector-search/)
+  for keyword search. We keep TF-IDF here because it is easy to read. Switching would not help much in test
+  mode today: like our TF-IDF, BM25 in Qdrant's in-memory mode does not know that "noodle" and
+  "noodles" are the same word.
+
+#### Why are there two install steps?
+
+CrewAI 1.15.56 asks for `qdrant-client` 1.14.x, which is an old version. If you ask pip for both
+newest versions in one command, it stops with an error. So we install CrewAI first, and then
+replace the Qdrant client with the newest one.
+
+```mermaid
+flowchart LR
+    A["Step 1<br/>requirements.txt"] --> B["CrewAI 1.15.56<br/>+ old qdrant-client 1.14"]
+    B --> C["Step 2<br/>requirements-qdrant.txt"]
+    C --> D["CrewAI 1.15.56<br/>+ new qdrant-client 1.21"]
+```
+
+This is safe for this notebook, because only CrewAI's own built-in RAG feature uses that package,
+and we do not use that feature. If you add CrewAI's built-in RAG or its Qdrant search tool to your
+own project, test it first: CrewAI does not officially support this pair.
+
+<details>
+<summary>Previous pass (2026-12-28)</summary>
 
 **What changed in the code**
 
@@ -204,7 +276,7 @@ We check this project often, so that it keeps working and keeps teaching current
 
 **What changed in the packages**
 
-Every package now uses its newest version:
+Every package was moved to its newest version:
 
 | Package | Old | New |
 |---|---|---|
@@ -218,25 +290,10 @@ Every package now uses its newest version:
 
 **Python 3.11 no longer works.** `scikit-learn` 1.10 needs Python 3.12 or newer.
 
-#### Why are there two install steps?
-
-CrewAI 1.15.56 asks for `qdrant-client` 1.14.x, which is an old version. If you ask pip for both
-newest versions in one command, it stops with an error. So we install CrewAI first, and then
-replace the Qdrant client with the newest one.
-
-```mermaid
-flowchart LR
-    A["Step 1<br/>requirements.txt"] --> B["CrewAI 1.15.56<br/>+ old qdrant-client 1.14"]
-    B --> C["Step 2<br/>requirements-qdrant.txt"]
-    C --> D["CrewAI 1.15.56<br/>+ new qdrant-client 1.21"]
-```
-
-This is safe for this notebook, because only CrewAI's own built-in RAG feature uses that package,
-and we do not use that feature. If you add CrewAI's built-in RAG or its Qdrant search tool to your
-own project, test it first: CrewAI does not officially support this pair.
-
 **Correction:** older notes below say `gemini-embedding-001` shuts down in 2026. Google now lists
 **May 14, 2028**. Vectors from `001` and `2` cannot be mixed, so re-index if you switch.
+
+</details>
 
 <details>
 <summary>Previous pass (2026-09-17)</summary>
